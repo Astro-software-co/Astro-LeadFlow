@@ -30,7 +30,7 @@ fi
 
 mkdir -p /opt/leadflow && chmod 750 /opt/leadflow
 
-# Backup diário do Postgres (03:00 em Brasília = 06:00 UTC). Só roda depois do 1º deploy.
+# Backup do Postgres a cada 30 dias (v1, baixa volumetria). Só roda depois do 1º deploy.
 cat > /etc/systemd/system/leadflow-backup.service <<'UNIT'
 [Unit]
 Description=Backup do Postgres do LeadFlow para o S3
@@ -41,9 +41,10 @@ ExecStart=/opt/leadflow/backup-postgres.sh
 UNIT
 cat > /etc/systemd/system/leadflow-backup.timer <<'UNIT'
 [Unit]
-Description=Agenda o backup diário do LeadFlow
+Description=Agenda o backup do LeadFlow a cada 30 dias
 [Timer]
-OnCalendar=*-*-* 06:00:00 UTC
+OnBootSec=10min
+OnUnitActiveSec=30d
 Persistent=true
 [Install]
 WantedBy=timers.target
