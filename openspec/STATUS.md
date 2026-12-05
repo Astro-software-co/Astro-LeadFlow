@@ -50,6 +50,7 @@ Decidir antes de implementar a change indicada.
 | 10 | Cota de IA do Enterprise (500 mil tokens/mês) esgotada | Cai para o template | `lex-real-engine` |
 | 11 | Responder dentro do chat de cada marketplace | Fora do MVP; a conversa vai para o WhatsApp | — |
 | 12 | OLX | Fora do MVP (existe só o enum) | — |
+| 13 | `lead_interests`, `lead_interest_events`, `notifications`, `contact_consents`: a tasks.md da `lgpd-data-subject-requests` pedia estender anonimização/exclusão a essas tabelas (G4–G6), mas nenhuma das quatro existe no código hoje (sem migration, sem entidade) e nenhuma change tem o schema delas. `design.md` da mesma change já registrava isso como Non-Goal: "cada phase que as cria estende anonimização e exclusão". `lead_interests`/`lead_interest_events` dependem do modelo de interesses ainda não desenhado (gaps G1-05/G1-07, previsto para G4/19 em `ingestion-hardening`); `notifications` e `contact_consents` (opt-out, R20) não têm proposta nenhuma. Decisão do Ruy necessária: desenhar o schema dessas 4 tabelas agora (e então estender a privacidade no mesmo change) ou esperar a change que de fato as cria. Não implementado nesta sessão para não inventar o modelo de dados de features inexistentes. | `lgpd-data-subject-requests` (não reaberta), `ingestion-hardening` |
 
 ## Decisões já tomadas (não reabrir sem motivo)
 
