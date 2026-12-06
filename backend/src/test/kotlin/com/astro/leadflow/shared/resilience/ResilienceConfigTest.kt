@@ -14,8 +14,10 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.http.HttpHeaders
 import org.springframework.web.reactive.function.client.WebClientResponseException
+import reactor.core.publisher.Mono
 import java.time.Duration
 
 /** T2.2: a configuração `resilience4j.*` do application.yaml carrega com valores por integração. */
@@ -23,6 +25,7 @@ import java.time.Duration
 class ResilienceConfigTest {
 
     @Configuration
+    @Import(ExternalCallGuard::class)
     @ImportAutoConfiguration(
         CircuitBreakerAutoConfiguration::class,
         RetryAutoConfiguration::class,
@@ -33,6 +36,7 @@ class ResilienceConfigTest {
     @Autowired lateinit var circuitBreakers: CircuitBreakerRegistry
     @Autowired lateinit var retries: RetryRegistry
     @Autowired lateinit var timeLimiters: TimeLimiterRegistry
+    @Autowired lateinit var guard: ExternalCallGuard
 
     @Test
     fun `cada integracao tem timeout e circuit breaker proprios`() {
@@ -59,5 +63,10 @@ class ResilienceConfigTest {
         val names = retries.allRetries.map { it.name }.toSet()
         assertEquals(setOf("webmotors"), names)
         assertEquals(3, retries.retry("webmotors").retryConfig.maxAttempts)
+    }
+
+    @Test
+    fun `ExternalCallGuard sobe com os registries autoconfigurados`() {
+        assertEquals("ok", guard.call("meta", idempotent = false) { Mono.just("ok") })
     }
 }
