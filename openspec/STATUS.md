@@ -51,6 +51,7 @@ Decidir antes de implementar a change indicada.
 | 11 | Responder dentro do chat de cada marketplace | Fora do MVP; a conversa vai para o WhatsApp | — |
 | 12 | OLX | Fora do MVP (existe só o enum) | — |
 | 13 | `lead_interests`, `lead_interest_events`, `notifications`, `contact_consents`: a tasks.md da `lgpd-data-subject-requests` pedia estender anonimização/exclusão a essas tabelas (G4–G6), mas nenhuma das quatro existe no código hoje (sem migration, sem entidade) e nenhuma change tem o schema delas. `design.md` da mesma change já registrava isso como Non-Goal: "cada phase que as cria estende anonimização e exclusão". `lead_interests`/`lead_interest_events` dependem do modelo de interesses ainda não desenhado (gaps G1-05/G1-07, previsto para G4/19 em `ingestion-hardening`); `notifications` e `contact_consents` (opt-out, R20) não têm proposta nenhuma. Decisão do Ruy necessária: desenhar o schema dessas 4 tabelas agora (e então estender a privacidade no mesmo change) ou esperar a change que de fato as cria. Não implementado nesta sessão para não inventar o modelo de dados de features inexistentes. | `lgpd-data-subject-requests` (não reaberta), `ingestion-hardening` |
+| 14 | Dados enviados à Abacate Pay ao criar o customer (e-mail, nome e celular do MANAGER, CNPJ da organização): a exclusão/anonimização de titular (`LeadDeletionService`, LGPD) não se propaga para lá, e não há registro de que a política de privacidade liste a Abacate Pay como operadora. Decidir: (a) a exclusão de usuário/organização deve apagar o customer na Abacate Pay? (b) o celular é necessário ou sai (minimização)? (c) incluir a Abacate Pay como operadora na política. Achado da auditoria T5.1 da `hexagonal-ports-adapters`; nada alterado. | Envia os 4 campos; nunca apaga | `abacatepay-sandbox-validation` |
 
 ## Decisões já tomadas (não reabrir sem motivo)
 
@@ -77,6 +78,21 @@ Desvios do plano e problemas encontrados ao executar a G1 (`webmotors-leads-poll
 | G1-06 | Ramo de duplicado passa a enviar `marketplaceName` normalizado a `sendTemplate` (antes ia o valor cru); idêntico para entradas já em maiúsculas | Mudança de comportamento só para entradas fora do padrão | Registrado; sem ação |
 | G1-07 | Porta `CrmLeadIntake.intake(command)` sem `organizationId` separado; `IntakeResult.created` é sempre `true` | Semântica de "criado" indefinida até existir "interesse adicionado" | G4 (19) |
 | G1-08 | Banco local `leadflow` do Ruy tem a `V19` aplicada com o checksum anterior à T1.4 | Flyway falha ao subir localmente | Ação local: recriar o banco ou `flyway repair` |
+
+## Auditoria do adapter Abacate Pay (2026-12-06)
+
+Revisão de `AbacatePayClient`, `AbacatePayWebhookController` e `AbacatePayWebhookSignatureFilter` contra os checklists de segurança da skill `abacatepay` (`rules/go/security.md` e `rules/ts/security.md`). Feita na tarefa T5.1 de `hexagonal-ports-adapters`.
+
+| # | Item | Resultado |
+|---|---|---|
+| AP-01 | Chave só no backend | OK: `ABACATEPAY_API_KEY` via env, lida por `@Value` no `@Component`. O frontend só recebe `checkoutUrl` e o booleano `abacatePayConfigured` |
+| AP-02 | Variáveis de ambiente | OK para `ABACATEPAY_API_KEY` e `ABACATEPAY_WEBHOOK_SECRET`. `ABACATEPAY_WEBHOOK_PUBLIC_KEY` tem default fixo no `application.yaml`; confirmar no painel da Abacate Pay que esse valor é a chave pública publicada por eles (e não um segredo da conta) antes do primeiro deploy |
+| AP-03 | HMAC do webhook | OK: HMAC-SHA256 em Base64 sobre o corpo cru, comparação em tempo constante, segredo na query, anti-replay de 10 min no Redis, `prod` falha fechado sem configuração. Fora do `prod`, sem segredo, a validação é pulada (com aviso e métrica), por desenho |
+| AP-04 | Segredo da query comparado com `!=` (vazamento por tempo) | **Corrigido** nesta tarefa: `MessageDigest.isEqual` |
+| AP-05 | A chave de replay é gravada no Redis **antes** do processamento: se `handleWebhook` falhar (5xx), o reenvio da Abacate Pay nos 10 min seguintes recebe 403 "Replay detected" e o evento só volta pela reconciliação | Aberto (técnico, sem decisão de negócio): liberar a chave quando a resposta for 5xx ou exceção. Sugerido para `abacatepay-sandbox-validation` |
+| AP-06 | LGPD dos dados do customer | Pergunta de negócio aberta: ver regra #14 acima |
+| AP-07 | Resiliência | Timeout de 10s e circuit breaker via `ExternalCallGuard`; sem retry (só escrita) |
+| AP-08 | Checagem de timestamp contra replay (o checklist Go sugere descartar eventos com mais de 5 min) | Parcial: não há checagem de timestamp. A proteção vem da janela de 10 min no Redis e, depois dela, da idempotência por id do evento no `AbacatePaySubscriptionService` ("já processado"). Adicionar timestamp exige confirmar se o payload da Abacate Pay traz um horário assinado; fica para a validação em sandbox |
 
 ## Como usar o OpenSpec aqui
 

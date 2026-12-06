@@ -71,7 +71,7 @@ class AbacatePayWebhookSignatureFilter(
         }
 
         val providedSecret = request.getParameter(SECRET_QUERY_PARAM)
-        if (providedSecret.isNullOrBlank() || providedSecret != webhookSecret) {
+        if (providedSecret.isNullOrBlank() || !MessageDigest.isEqual(providedSecret.toByteArray(), webhookSecret.toByteArray())) {
             meterRegistry?.counter("leadflow.webhook.abacatepay.rejected", "reason", "invalid-secret")?.increment()
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid webhook secret")
             return

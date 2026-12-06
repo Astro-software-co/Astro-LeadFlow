@@ -23,7 +23,7 @@
 
 ## 5. Auditoria do adapter Abacate Pay (skill `abacatepay`)
 
-- [ ] 5.1 Revisar `AbacatePayClient`/`AbacatePayWebhookController`/`AbacatePayWebhookSignatureFilter` contra o checklist de `rules/go/security.md` (ou `rules/ts/security.md`) da skill: chave só no backend, HMAC do webhook, variáveis de ambiente, LGPD para dados de cliente. Registrar no `openspec/STATUS.md` qualquer gap encontrado que exija decisão de negócio (sem corrigir aqui se for esse o caso).
+- [x] 5.1 Revisar `AbacatePayClient`/`AbacatePayWebhookController`/`AbacatePayWebhookSignatureFilter` contra o checklist de `rules/go/security.md` (ou `rules/ts/security.md`) da skill: chave só no backend, HMAC do webhook, variáveis de ambiente, LGPD para dados de cliente. Registrar no `openspec/STATUS.md` qualquer gap encontrado que exija decisão de negócio (sem corrigir aqui se for esse o caso). Resultado: `openspec/STATUS.md`, seção "Auditoria do adapter Abacate Pay" (AP-01 a AP-08) e regra em aberto #14 (LGPD). Corrigido aqui só o AP-04 (comparação do segredo em tempo constante); AP-05 (replay bloqueia reenvio após 5xx) fica aberto como gap técnico.
 
 ## Workflow follow-up
 
