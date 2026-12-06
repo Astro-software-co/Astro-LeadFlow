@@ -16,7 +16,7 @@ data class WebmotorsProperties(
     val authUrl: String = "https://hlg-webmotors.sensedia.com/oauth/v1/access-token",
     val apiBaseUrl: String = "https://hlg-webmotors.sensedia.com",
 
-    val readTimeoutMs: Long = 20_000,
+    // Timeout das chamadas: resilience4j.timelimiter.instances.webmotors (application.yaml).
 
     /** Intervalo entre ciclos de polling (todas as contas habilitadas). */
     val pollIntervalMs: Long = 300_000,

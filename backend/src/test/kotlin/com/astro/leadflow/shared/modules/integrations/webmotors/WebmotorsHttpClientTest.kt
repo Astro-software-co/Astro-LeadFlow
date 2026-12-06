@@ -3,7 +3,9 @@ package com.astro.leadflow.shared.modules.integrations.webmotors
 import com.astro.leadflow.shared.modules.integrations.webmotors.config.WebmotorsProperties
 import com.astro.leadflow.shared.modules.integrations.webmotors.infra.WebmotorsApiException
 import com.astro.leadflow.shared.modules.integrations.webmotors.infra.WebmotorsHttpClient
+import com.astro.leadflow.shared.modules.integrations.webmotors.infra.WebmotorsTransientFailure
 import com.astro.leadflow.shared.modules.integrations.webmotors.infra.WmCredentials
+import com.astro.leadflow.shared.resilience.testGuard
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -16,6 +18,7 @@ import org.springframework.web.reactive.function.client.ClientResponse
 import org.springframework.web.reactive.function.client.ExchangeFunction
 import org.springframework.web.reactive.function.client.WebClient
 import reactor.core.publisher.Mono
+import java.time.Duration
 import java.util.Base64
 import java.util.UUID
 
@@ -27,12 +30,19 @@ class WebmotorsHttpClientTest {
     private fun json(status: HttpStatus, body: String): ClientResponse =
         ClientResponse.create(status).header("Content-Type", "application/json").body(body).build()
 
-    private fun client(handler: (ClientRequest) -> ClientResponse): WebmotorsHttpClient {
-        val fn = ExchangeFunction { req -> seen += req; Mono.just(handler(req)) }
+    private fun client(handler: (ClientRequest) -> ClientResponse): WebmotorsHttpClient =
+        asyncClient { req -> Mono.just(handler(req)) }
+
+    private fun asyncClient(
+        timeout: Duration = Duration.ofSeconds(5),
+        handler: (ClientRequest) -> Mono<ClientResponse>
+    ): WebmotorsHttpClient {
+        val fn = ExchangeFunction { req -> seen += req; handler(req) }
         return WebmotorsHttpClient(
             WebmotorsProperties(authUrl = "https://auth.test/oauth/v1/access-token", apiBaseUrl = "https://api.test"),
             WebClient.builder().exchangeFunction(fn),
-            jacksonObjectMapper()
+            jacksonObjectMapper(),
+            testGuard(timeout = timeout, transient = WebmotorsTransientFailure())
         )
     }
 
@@ -133,5 +143,56 @@ class WebmotorsHttpClientTest {
         val req = seen.last()
         assertEquals("PATCH", req.method().name())
         assertTrue(req.url().path.endsWith("/lead/v1/leads/460046/aceite"))
+    }
+
+    // ── Resiliência (T4.3 / T4.4) ──────────────────────────────────
+
+    @Test
+    fun `leitura que excede o timeout falha de forma explicita`() {
+        val c = asyncClient(timeout = Duration.ofMillis(100)) { r ->
+            if (isAuth(r)) Mono.just(json(HttpStatus.CREATED, tokenBody)) else Mono.never()
+        }
+
+        val started = System.nanoTime()
+        assertThrows<WebmotorsApiException> { c.fetchPendingLeads(creds) }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(2))
+    }
+
+    @Test
+    fun `leitura com 5xx transitorio e repetida`() {
+        var dataCalls = 0
+        val c = client { r ->
+            when {
+                isAuth(r) -> json(HttpStatus.CREATED, tokenBody)
+                ++dataCalls == 1 -> json(HttpStatus.SERVICE_UNAVAILABLE, "{}")
+                else -> json(HttpStatus.OK, WebmotorsFixtures.LIST_JSON)
+            }
+        }
+
+        c.fetchPendingLeads(creds)
+
+        assertEquals(2, dataCalls)
+    }
+
+    @Test
+    fun `aceite com 5xx transitorio nao e reenviado`() {
+        val c = client { r -> if (isAuth(r)) json(HttpStatus.CREATED, tokenBody) else json(HttpStatus.SERVICE_UNAVAILABLE, "{}") }
+
+        assertThrows<WebmotorsApiException> { c.accept(creds, "460046", 1) }
+
+        assertEquals(1, seen.filterNot(::isAuth).size)
+    }
+
+    @Test
+    fun `falhas seguidas abrem o circuito e a proxima chamada nao vai a rede`() {
+        val c = client { r -> if (isAuth(r)) json(HttpStatus.CREATED, tokenBody) else json(HttpStatus.SERVICE_UNAVAILABLE, "{}") }
+        // Janela de 4 chamadas: o login (sucesso) sai da janela quando a 4ª falha entra.
+        repeat(4) { assertThrows<WebmotorsApiException> { c.accept(creds, "460046", 1) } }
+
+        val e = assertThrows<WebmotorsApiException> { c.accept(creds, "460046", 1) }
+
+        assertEquals(4, seen.filterNot(::isAuth).size)
+        assertTrue(e.message!!.contains("CallNotPermittedException"))
     }
 }

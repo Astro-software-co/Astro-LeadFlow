@@ -7,6 +7,7 @@ import com.astro.leadflow.shared.modules.integrations.webmotors.infra.dto.WmEnve
 import com.astro.leadflow.shared.modules.integrations.webmotors.infra.dto.WmLeadPage
 import com.astro.leadflow.shared.modules.integrations.webmotors.infra.dto.WmTokenResponse
 import com.astro.leadflow.shared.modules.integrations.webmotors.config.WebmotorsProperties
+import com.astro.leadflow.shared.resilience.ExternalCallGuard
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
@@ -17,7 +18,6 @@ import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.util.UriComponentsBuilder
-import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 import java.util.UUID
@@ -27,7 +27,8 @@ import java.util.concurrent.ConcurrentHashMap
 class WebmotorsHttpClient(
     private val props: WebmotorsProperties,
     webClientBuilder: WebClient.Builder,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val guard: ExternalCallGuard
 ) : WebmotorsApi {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -165,29 +166,30 @@ class WebmotorsHttpClient(
         headers: (HttpHeaders) -> Unit
     ): String {
         // Nunca logar URL com query, headers nem corpo: há credenciais e dados pessoais.
+        // Retry só em GET: aceite/recusa/status (PATCH) e login (POST) não são repetidos automaticamente.
         return try {
-            val spec = webClient.method(method).uri(url)
-                .headers { h ->
-                    h.contentType = MediaType.APPLICATION_JSON
-                    h.accept = listOf(MediaType.APPLICATION_JSON)
-                    headers(h)
-                }
-            val req = if (body != null) spec.bodyValue(body) else spec
-            req.retrieve()
-                .onStatus({ it.isError }) { resp ->
-                    resp.releaseBody().then(
-                        reactor.core.publisher.Mono.error(
-                            WebmotorsApiException(
-                                "Webmotors respondeu HTTP ${resp.statusCode().value()} em ${method.name()} ${shortPath(url)}.",
-                                httpStatus = resp.statusCode().value()
+            guard.call("webmotors", idempotent = method == HttpMethod.GET) {
+                val spec = webClient.method(method).uri(url)
+                    .headers { h ->
+                        h.contentType = MediaType.APPLICATION_JSON
+                        h.accept = listOf(MediaType.APPLICATION_JSON)
+                        headers(h)
+                    }
+                val req = if (body != null) spec.bodyValue(body) else spec
+                req.retrieve()
+                    .onStatus({ it.isError }) { resp ->
+                        resp.releaseBody().then(
+                            reactor.core.publisher.Mono.error(
+                                WebmotorsApiException(
+                                    "Webmotors respondeu HTTP ${resp.statusCode().value()} em ${method.name()} ${shortPath(url)}.",
+                                    httpStatus = resp.statusCode().value()
+                                )
                             )
                         )
-                    )
-                }
-                .bodyToMono(String::class.java)
-                .defaultIfEmpty("{}")
-                .block(Duration.ofMillis(props.readTimeoutMs))
-                ?: "{}"
+                    }
+                    .bodyToMono(String::class.java)
+                    .defaultIfEmpty("{}")
+            } ?: "{}"
         } catch (e: WebmotorsApiException) {
             throw e
         } catch (e: Exception) {
