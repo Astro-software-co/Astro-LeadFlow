@@ -7,7 +7,7 @@
 ## 2. Dependência de resiliência
 
 - [x] 2.1 Adicionar `resilience4j-spring-boot3` (e `resilience4j-kotlin` se aplicável) ao `backend/build.gradle.kts`. Verificar `./gradlew build` sem erro de dependência.
-- [ ] 2.2 Configuração base por integração (`abacatepay`, `meta`, `webmotors`) em `application.yaml`: timeout, limiar de falha do circuit breaker, janela de espera, número de tentativas de retry. Verificar com teste de contexto que a configuração carrega sem erro.
+- [x] 2.2 Configuração base por integração (`abacatepay`, `meta`, `webmotors`) em `application.yaml`: timeout, limiar de falha do circuit breaker, janela de espera, número de tentativas de retry. Verificar com teste de contexto que a configuração carrega sem erro.
 
 ## 3. Fechar o gap de porta em `communication` (Meta)
 

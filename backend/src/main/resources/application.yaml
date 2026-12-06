@@ -190,3 +190,45 @@ privacy:
     enabled: ${PRIVACY_RETENTION_ENABLED:false}
     webhook-payload-days: ${PRIVACY_RETENTION_WEBHOOK_PAYLOAD_DAYS:90}
     cron: ${PRIVACY_RETENTION_CRON:0 30 3 * * *}
+
+# ── Resiliência das integrações externas (change hexagonal-ports-adapters) ──
+# Toda chamada a terceiro passa pelo ExternalCallGuard: timeout + circuit breaker, e retry só em leitura.
+# Só falha transitória (timeout, rede, 5xx) conta para o circuito ou dispara retry; 4xx não.
+# Abacate Pay e Meta não têm instância de retry: só fazem escrita (cobrança, checkout, envio de
+# mensagem), que nunca é repetida automaticamente sem chave de idempotência.
+# Sobrescrever por env segue o binding do Spring, ex.: RESILIENCE4J_TIMELIMITER_INSTANCES_META_TIMEOUTDURATION=5s
+resilience4j:
+  timelimiter:
+    instances:
+      abacatepay:
+        timeout-duration: 10s
+      meta:
+        timeout-duration: 10s
+      webmotors:
+        timeout-duration: 20s
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 2
+        record-failure-predicate: com.astro.leadflow.shared.resilience.TransientExternalFailure
+    instances:
+      abacatepay:
+        base-config: default
+      meta:
+        base-config: default
+      webmotors:
+        base-config: default
+        record-failure-predicate: com.astro.leadflow.shared.modules.integrations.webmotors.infra.WebmotorsTransientFailure
+  retry:
+    instances:
+      webmotors:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exception-predicate: com.astro.leadflow.shared.modules.integrations.webmotors.infra.WebmotorsTransientFailure
