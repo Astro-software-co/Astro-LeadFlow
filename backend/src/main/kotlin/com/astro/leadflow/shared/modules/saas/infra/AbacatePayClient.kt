@@ -1,6 +1,7 @@
 package com.astro.leadflow.shared.modules.saas.infra
 
 import com.astro.leadflow.shared.exception.ExternalServiceException
+import com.astro.leadflow.shared.resilience.ExternalCallGuard
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.core.ParameterizedTypeReference
@@ -16,6 +17,7 @@ class AbacatePayClient(
     @param:Value("\${app.abacatepay.api-url:https://api.abacatepay.com/v2}") private val apiUrl: String,
     @param:Value("\${app.abacatepay.api-key:}") private val apiKey: String,
     webClientBuilder: WebClient.Builder,
+    private val guard: ExternalCallGuard,
 ) : AbacatePayGateway {
     private val log = LoggerFactory.getLogger(this::class.java)
 
@@ -51,13 +53,15 @@ class AbacatePayClient(
     ): T {
         ensureApiKey()
         try {
-            val envelope = webClient.post()
-                .uri(path)
-                .headers { it.setBearerAuth(apiKey) }
-                .bodyValue(payload)
-                .retrieve()
-                .bodyToMono(type)
-                .block()
+            // Toda operação da Abacate Pay aqui é escrita: sem retry automático (sem chave de idempotência).
+            val envelope = guard.call(INTEGRATION, idempotent = false) {
+                webClient.post()
+                    .uri(path)
+                    .headers { it.setBearerAuth(apiKey) }
+                    .bodyValue(payload)
+                    .retrieve()
+                    .bodyToMono(type)
+            }
 
             if (envelope?.success != true || envelope.data == null) {
                 log.error("AbacatePay retornou envelope inválido. path={} success={}", path, envelope?.success)
@@ -80,6 +84,10 @@ class AbacatePayClient(
         if (apiKey.isBlank()) {
             throw ExternalServiceException("AbacatePay", "API key não configurada")
         }
+    }
+
+    private companion object {
+        const val INTEGRATION = "abacatepay"
     }
 }
 

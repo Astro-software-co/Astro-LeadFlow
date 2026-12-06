@@ -16,7 +16,7 @@
 
 ## 4. Resiliência na borda de cada adapter
 
-- [ ] 4.1 Timeout, circuit breaker e retry (só para operações de leitura/consulta) em `AbacatePayClient`. Teste: chamada que excede o timeout falha de forma explícita; sequência de falhas abre o circuito e novas chamadas falham imediatamente sem nova tentativa de rede.
+- [x] 4.1 Timeout, circuit breaker e retry (só para operações de leitura/consulta) em `AbacatePayClient`. Teste: chamada que excede o timeout falha de forma explícita; sequência de falhas abre o circuito e novas chamadas falham imediatamente sem nova tentativa de rede.
 - [ ] 4.2 Mesma coisa em `RealMetaApiClient` (porta `MetaApiClient`). Teste equivalente ao 4.1.
 - [ ] 4.3 Mesma coisa em `WebmotorsHttpClient`. Teste equivalente ao 4.1.
 - [ ] 4.4 Confirmar que nenhuma operação de escrita (checkout, criação de cobrança, envio de template) ganhou retry automático sem chave de idempotência — teste explícito garantindo que uma falha transitória nessas operações não gera chamada duplicada.
