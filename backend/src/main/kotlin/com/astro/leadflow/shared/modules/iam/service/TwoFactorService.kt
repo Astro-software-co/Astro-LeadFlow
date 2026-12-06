@@ -1,6 +1,6 @@
 package com.astro.leadflow.shared.modules.iam.service
 
-import com.astro.leadflow.shared.modules.communication.infra.MetaClient
+import com.astro.leadflow.shared.modules.communication.meta.MetaApiClient
 import com.astro.leadflow.shared.modules.iam.domain.User
 import com.astro.leadflow.shared.modules.iam.domain.UserRepository
 import org.slf4j.LoggerFactory
@@ -17,7 +17,7 @@ import com.astro.leadflow.shared.util.PiiMasker
 class TwoFactorService(
     private val userRepository: UserRepository,
     private val mailSender: JavaMailSender,
-    private val metaClient: MetaClient,
+    private val metaApiClient: MetaApiClient,
     @Value("\${app.meta.phone-number-id:}") private val systemPhoneNumberId: String,
     @Value("\${app.meta.access-token:}") private val systemAccessToken: String
 ) {
@@ -50,7 +50,7 @@ class TwoFactorService(
             return
         }
         try {
-            metaClient.sendTemplateMessage(
+            metaApiClient.sendTemplate(
                 phoneNumberId = systemPhoneNumberId,
                 accessToken = systemAccessToken,
                 toPhone = phoneNumber.trimStart('+'),

@@ -85,7 +85,6 @@ app:
     expiration-ms: ${JWT_EXPIRATION_MS:300000}
     refresh-expiration-ms: ${JWT_REFRESH_MS:900000}
   meta:
-    api-url: ${META_API_URL:https://graph.facebook.com/v18.0}
     access-token: ${META_ACCESS_TOKEN:${META_WHATSAPP_ACCESS_TOKEN:}}
     phone-number-id: ${META_PHONE_NUMBER_ID:${META_WHATSAPP_PHONE_NUMBER_ID:}}
     webhook-verify-token: ${META_WEBHOOK_TOKEN:${META_VERIFY_TOKEN:dev-webhook-token}}

@@ -11,13 +11,13 @@
 
 ## 3. Fechar o gap de porta em `communication` (Meta)
 
-- [ ] 3.1 Extrair interface `MetaGateway` com as operações hoje expostas por `MetaClient`; `MetaClient` passa a implementá-la. Verificar que `./gradlew compileKotlin` passa sem erro e que a interface cobre toda operação hoje usada por `TwoFactorService` e pelos controllers de webhook.
-- [ ] 3.2 Atualizar `TwoFactorService` e demais consumidores para depender de `MetaGateway`, não de `MetaClient` diretamente. Verificar que os testes existentes desses consumidores continuam passando sem alteração de asserção (comportamento idêntico).
+- [x] 3.1 ~~Extrair interface `MetaGateway`~~ — a porta já existia: `MetaApiClient` (adapters `RealMetaApiClient`/`MockMetaApiClient`, usada por `MessageSenderService`). `MetaClient` era um client HTTP duplicado, usado só por `TwoFactorService`; nenhum controller de webhook dependia dele. Decisão do Ruy (2026-12-06): unificar em `MetaApiClient` em vez de criar uma segunda porta para a mesma API (alternativa rejeitada na decisão 2 do design). `MetaClient` e `app.meta.api-url` removidos.
+- [x] 3.2 `TwoFactorService` passa a depender de `MetaApiClient.sendTemplate`. Efeito: o 2FA por WhatsApp segue `meta.api.mode` (em `mock` é só logado). Testes de `AuthService`, `MessageSender*` e `LeadIngestion*` passam sem alteração; `TwoFactorServiceTest` novo cobre o envio pela porta.
 
 ## 4. Resiliência na borda de cada adapter
 
 - [ ] 4.1 Timeout, circuit breaker e retry (só para operações de leitura/consulta) em `AbacatePayClient`. Teste: chamada que excede o timeout falha de forma explícita; sequência de falhas abre o circuito e novas chamadas falham imediatamente sem nova tentativa de rede.
-- [ ] 4.2 Mesma coisa em `MetaClient` (via `MetaGateway`). Teste equivalente ao 4.1.
+- [ ] 4.2 Mesma coisa em `RealMetaApiClient` (porta `MetaApiClient`). Teste equivalente ao 4.1.
 - [ ] 4.3 Mesma coisa em `WebmotorsHttpClient`. Teste equivalente ao 4.1.
 - [ ] 4.4 Confirmar que nenhuma operação de escrita (checkout, criação de cobrança, envio de template) ganhou retry automático sem chave de idempotência — teste explícito garantindo que uma falha transitória nessas operações não gera chamada duplicada.
 

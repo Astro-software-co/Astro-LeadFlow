@@ -68,7 +68,6 @@ app:
   rate-limit:
     auth-per-minute: 200
   meta:
-    api-url: https://graph.facebook.com/v19.0
     webhook-verify-token: local_dev_token
   abacatepay:
     api-url: https://api.abacatepay.com/v2
