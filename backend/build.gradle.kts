@@ -69,6 +69,10 @@ dependencies {
 	// Structured JSON logging (ativar no profile "prod"):
 	// implementation("net.logstash.logback:logstash-logback-encoder:7.4")
 
+	// ── Resiliência das integrações externas (timeout, circuit breaker, retry) ──
+	// resilience4j-kotlin ficou de fora: só serve para coroutines/Flow, e os clients são bloqueantes.
+	implementation("io.github.resilience4j:resilience4j-spring-boot3:2.2.0")
+
 	// ── OpenAPI / Swagger ─────────────────────────────────────────
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.4.0")
 
