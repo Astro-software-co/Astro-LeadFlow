@@ -1,6 +1,7 @@
 package com.astro.leadflow.shared.modules.communication.meta
 
 import com.astro.leadflow.shared.exception.ExternalServiceException
+import com.astro.leadflow.shared.resilience.ExternalCallGuard
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -14,7 +15,8 @@ import com.astro.leadflow.shared.util.PiiMasker
 @ConditionalOnProperty(prefix = "meta.api", name = ["mode"], havingValue = "real")
 class RealMetaApiClient(
     @param:Value("\${meta.api.base-url:https://graph.facebook.com/v18.0}") private val baseUrl: String,
-    webClientBuilder: WebClient.Builder
+    webClientBuilder: WebClient.Builder,
+    private val guard: ExternalCallGuard
 ) : MetaApiClient {
     private val log = LoggerFactory.getLogger(this::class.java)
     private val webClient = webClientBuilder
@@ -66,13 +68,15 @@ class RealMetaApiClient(
         toPhone: String
     ): String {
         try {
-            val response = webClient.post()
-                .uri("/$phoneNumberId/messages")
-                .header("Authorization", "Bearer $accessToken")
-                .bodyValue(payload)
-                .retrieve()
-                .bodyToMono(object : ParameterizedTypeReference<Map<String, Any>>() {})
-                .block()
+            // Envio de mensagem é escrita: sem retry automático, senão o lead recebe a mensagem em dobro.
+            val response = guard.call("meta", idempotent = false) {
+                webClient.post()
+                    .uri("/$phoneNumberId/messages")
+                    .header("Authorization", "Bearer $accessToken")
+                    .bodyValue(payload)
+                    .retrieve()
+                    .bodyToMono(object : ParameterizedTypeReference<Map<String, Any>>() {})
+            }
 
             @Suppress("UNCHECKED_CAST")
             val messages = response?.get("messages") as? List<Map<String, Any>>
