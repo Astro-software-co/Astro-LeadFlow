@@ -2,7 +2,7 @@
 
 ## 1. Convenção e documentação
 
-- [ ] 1.1 Escrever o guia curto de convenção arquitetural (porta+adapter, onde cada peça mora, exemplo de referência `AbacatePayGateway`/`AbacatePayClient`, e a seção de "caminho de extração futura" do design.md). Verificar que o guia existe e referencia pelo menos um exemplo real do código.
+- [x] 1.1 Escrever o guia curto de convenção arquitetural (porta+adapter, onde cada peça mora, exemplo de referência `AbacatePayGateway`/`AbacatePayClient`, e a seção de "caminho de extração futura" do design.md). Verificar que o guia existe e referencia pelo menos um exemplo real do código.
 
 ## 2. Dependência de resiliência
 

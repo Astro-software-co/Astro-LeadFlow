@@ -15,6 +15,7 @@ Arquivos principais:
 
 - [OBSIDIAN_VAULT.md](./OBSIDIAN_VAULT.md)
 - [ARCHITECTURE.md](./ARCHITECTURE.md)
+- [ARQUITETURA-PORTAS-ADAPTERS.md](./ARQUITETURA-PORTAS-ADAPTERS.md): convenção para integrações externas (porta, adapter, resiliência)
 - [GETTING-STARTED.md](./GETTING-STARTED.md)
 - [DEVELOPMENT.md](./DEVELOPMENT.md)
 - [TESTING.md](./TESTING.md)
